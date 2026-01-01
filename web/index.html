@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>dem</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0a0a0a; color: #fff; font-family: system-ui, sans-serif; min-height: 100vh; }
+
+    .landing { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 2rem; }
+    .landing.hidden { display: none; }
+    h1 { font-size: 4rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .subtitle { color: #666; margin-bottom: 2.5rem; }
+    form { width: 100%; max-width: 500px; display: flex; flex-direction: column; gap: 1rem; }
+    input, button, select { padding: 1rem; font-size: 1rem; border-radius: 8px; border: 1px solid #333; }
+    input { background: #111; color: #fff; }
+    input:focus { outline: none; border-color: #f60; }
+    input::placeholder { color: #555; }
+    button { background: #f60; color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button:hover { background: #f73; }
+    button:disabled { background: #333; color: #666; cursor: wait; }
+    .status { margin-top: 1.5rem; color: #666; min-height: 1.25rem; }
+    .status.error { color: #f44; }
+
+    .viewer { display: none; flex-direction: column; height: 100vh; }
+    .viewer.active { display: flex; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 1rem; background: #111; border-bottom: 1px solid #222; }
+    .logo { font-weight: 700; }
+    .meta { color: #666; font-size: 0.8rem; margin-left: 0.75rem; }
+    .end-btn { padding: 0.375rem 0.75rem !important; background: transparent !important; border: 1px solid #333 !important; color: #888 !important; font-size: 0.75rem !important; }
+    .end-btn:hover { border-color: #f44 !important; color: #f44 !important; }
+
+    .video-wrap { flex: 1; background: #000; display: flex; align-items: center; justify-content: center; }
+    video { width: 100%; height: 100%; object-fit: contain; }
+
+    .timeline { padding: 0.5rem 1rem; background: #111; border-bottom: 1px solid #222; }
+    .bar { position: relative; height: 24px; background: #1a1a1a; border-radius: 4px; cursor: pointer; }
+    .bar:hover { background: #222; }
+    .progress { position: absolute; top: 0; left: 0; height: 100%; background: linear-gradient(90deg, #f60, #f73); width: 0; pointer-events: none; }
+    .markers { position: absolute; inset: 0; pointer-events: none; }
+    .marker { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,0.2); }
+    .times { display: flex; justify-content: space-between; margin-top: 0.25rem; font-size: 0.7rem; color: #666; font-variant-numeric: tabular-nums; }
+
+    .controls { padding: 0.75rem 1rem; background: #0a0a0a; display: flex; flex-direction: column; gap: 0.5rem; }
+    .row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .controls button, .controls select { padding: 0.5rem 0.75rem; background: #1a1a1a; border: 1px solid #222; border-radius: 4px; color: #fff; font-size: 0.8rem; cursor: pointer; }
+    .controls button:hover { background: #252525; }
+    .controls button.active { background: #f60; border-color: #f60; }
+    .controls select { padding-right: 1.5rem; }
+    .divider { width: 1px; height: 24px; background: #222; margin: 0 0.25rem; }
+
+    .players { padding-top: 0.5rem; border-top: 1px solid #222; }
+    .teams { display: flex; gap: 1.5rem; }
+    .team { flex: 1; }
+    .team-label { font-size: 0.6rem; color: #666; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem; }
+    .team.ct .team-label { color: #4af; }
+    .team.t .team-label { color: #fb3; }
+    .team-players { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+    .player { padding: 0.375rem 0.5rem; background: #1a1a1a; border: 1px solid #222; border-radius: 4px; color: #fff; font-size: 0.75rem; cursor: pointer; }
+    .player:hover { background: #252525; }
+    .player.active { background: #f60; border-color: #f60; }
+    .team.ct .player { border-left: 2px solid #4af; }
+    .team.t .player { border-left: 2px solid #fb3; }
+  </style>
+</head>
+<body>
+  <div class="landing" id="landing">
+    <h1>dem</h1>
+    <p class="subtitle">Watch CS2 demos in your browser</p>
+    <form id="form">
+      <input type="url" id="url" placeholder="https://example.com/match.dem" required>
+      <button type="submit" id="btn">Load Demo</button>
+    </form>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="viewer" id="viewer">
+    <header>
+      <div style="display:flex;align-items:center">
+        <span class="logo">dem</span>
+        <span class="meta" id="meta"></span>
+      </div>
+      <button class="end-btn" id="end">End Session</button>
+    </header>
+    <div class="video-wrap"><video id="video" autoplay playsinline></video></div>
+    <div class="timeline">
+      <div class="bar" id="bar">
+        <div class="progress" id="progress"></div>
+        <div class="markers" id="markers"></div>
+      </div>
+      <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+    </div>
+    <div class="controls">
+      <div class="row">
+        <button id="back">-30s</button>
+        <button id="pause">⏸</button>
+        <button id="play">▶</button>
+        <button id="fwd">+30s</button>
+        <div class="divider"></div>
+        <select id="speed">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+        <select id="rounds"><option value="">Round...</option></select>
+        <div class="divider"></div>
+        <button id="freecam">Free Cam</button>
+        <button id="xray">X-Ray</button>
+      </div>
+      <div class="row players">
+        <div class="teams">
+          <div class="team ct"><div class="team-label">Counter-Terrorists</div><div class="team-players" id="ct"></div></div>
+          <div class="team t"><div class="team-label">Terrorists</div><div class="team-players" id="t"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const fmt = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+    let ws, meta, playing = true, xray = false;
+
+    async function start(demoUrl) {
+      $('status').textContent = 'Loading demo...';
+      $('status').classList.remove('error');
+
+      try {
+        const res = await fetch('/api/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ demoUrl })
+        });
+
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.error || 'Failed to load demo');
+        }
+
+        const data = await res.json();
+        meta = data.metadata;
+
+        setupUI();
+        $('landing').classList.add('hidden');
+        $('viewer').classList.add('active');
+
+        ws = new WebSocket(`ws://${location.host}/ws`);
+        ws.onopen = () => console.log('WebSocket connected');
+        ws.onerror = err => console.error('WebSocket error:', err);
+        ws.onclose = () => console.log('WebSocket closed');
+
+        await connectWebRTC();
+      } catch (err) {
+        $('status').textContent = err.message;
+        $('status').classList.add('error');
+        $('btn').disabled = false;
+      }
+    }
+
+    async function connectWebRTC() {
+      const pc = new RTCPeerConnection({
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+      });
+
+      pc.ontrack = (e) => {
+        console.log('Received track:', e.track.kind, e.streams[0].id);
+        const video = $('video');
+        video.srcObject = e.streams[0];
+        video.play().catch(err => console.error('Video play failed:', err));
+      };
+
+      pc.oniceconnectionstatechange = () => {
+        console.log('ICE connection state:', pc.iceConnectionState);
+      };
+
+      pc.onconnectionstatechange = () => {
+        console.log('Connection state:', pc.connectionState);
+      };
+
+      pc.addTransceiver('video', { direction: 'recvonly' });
+      pc.addTransceiver('audio', { direction: 'recvonly' });
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      const res = await fetch('/webrtc', {
+        method: 'POST',
+        body: offer.sdp
+      });
+
+      const answerSdp = await res.text();
+      await pc.setRemoteDescription({
+        type: 'answer',
+        sdp: answerSdp
+      });
+    }
+
+    function setupUI() {
+      $('meta').textContent = `${meta.map} · ${meta.players.length} players · ${meta.rounds.length} rounds`;
+      $('dur').textContent = fmt(meta.duration);
+      $('markers').innerHTML = meta.rounds.map(r => `<div class="marker" style="left:${(r.tick/meta.totalTicks)*100}%"></div>`).join('');
+      $('rounds').innerHTML = '<option value="">Round...</option>' + meta.rounds.map(r => `<option value="${r.number}">Round ${r.number}</option>`).join('');
+      $('ct').innerHTML = meta.players.filter(p => p.team === 'CT').map(p => `<button class="player" data-id="${p.id}">${p.name}</button>`).join('');
+      $('t').innerHTML = meta.players.filter(p => p.team === 'T').map(p => `<button class="player" data-id="${p.id}">${p.name}</button>`).join('');
+    }
+
+    function send(action, params = {}) {
+      if (ws?.readyState === 1) {
+        ws.send(JSON.stringify({ action, ...params }));
+      }
+    }
+
+    $('form').onsubmit = async e => {
+      e.preventDefault();
+      $('btn').disabled = true;
+      await start($('url').value.trim());
+    };
+
+    $('end').onclick = async () => {
+      await fetch('/api/session', { method: 'DELETE' });
+      location.reload();
+    };
+
+    $('play').onclick = () => { send('play'); playing = true; };
+    $('pause').onclick = () => { send('pause'); playing = false; };
+    $('back').onclick = () => send('back');
+    $('fwd').onclick = () => send('forward');
+    $('speed').onchange = e => send('speed', { value: +e.target.value });
+    $('rounds').onchange = e => { if (e.target.value) { send('seekRound', { round: +e.target.value }); e.target.value = ''; } };
+    $('freecam').onclick = () => { send('freecam'); document.querySelectorAll('.player').forEach(b => b.classList.remove('active')); };
+    $('xray').onclick = e => { xray = !xray; send('xray', { enabled: xray }); e.target.classList.toggle('active', xray); };
+
+    document.onclick = e => {
+      if (e.target.classList.contains('player')) {
+        send('follow', { playerId: +e.target.dataset.id });
+        document.querySelectorAll('.player').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+      }
+    };
+
+    $('bar').onclick = e => {
+      const pct = Math.max(0, Math.min(1, (e.clientX - e.currentTarget.getBoundingClientRect().left) / e.currentTarget.offsetWidth));
+      send('seek', { tick: Math.floor(pct * meta.totalTicks) });
+      $('progress').style.width = `${pct * 100}%`;
+      $('cur').textContent = fmt(pct * meta.duration);
+    };
+
+    document.onkeydown = e => {
+      if (e.target.tagName === 'INPUT') return;
+      const keys = {
+        ' ': () => { playing ? send('pause') : send('play'); playing = !playing; },
+        'ArrowLeft': () => send('back'),
+        'ArrowRight': () => send('forward'),
+        'x': () => { xray = !xray; send('xray', { enabled: xray }); $('xray').classList.toggle('active', xray); },
+        'f': () => { send('freecam'); document.querySelectorAll('.player').forEach(b => b.classList.remove('active')); }
+      };
+      if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
+    };
+  </script>
+</body>
+</html>
